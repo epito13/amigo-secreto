@@ -1,0 +1,866 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Amigo Secreto - Ruleta y Enlaces Privados</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background: linear-gradient(135deg, #064e3b 0%, #0f172a 50%, #7f1d1d 100%);
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+        .font-display {
+            font-family: 'Fredoka', sans-serif;
+        }
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.96);
+            backdrop-filter: blur(12px);
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.45);
+        }
+        .glass-dark {
+            background: rgba(255, 255, 255, 0.12);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.22);
+        }
+        @keyframes pulse-glow {
+            0%, 100% { box-shadow: 0 0 18px rgba(225, 29, 72, 0.55); }
+            50% { box-shadow: 0 0 32px rgba(245, 158, 11, 0.85); }
+        }
+        .btn-spin {
+            animation: pulse-glow 2.4s infinite;
+        }
+        .btn-spin:disabled {
+            animation: none;
+            opacity: 0.65;
+            cursor: not-allowed;
+        }
+        @keyframes float {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-6px); }
+        }
+        .animate-float {
+            animation: float 3s ease-in-out infinite;
+        }
+        #confettiCanvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 60;
+        }
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: #f1f5f9; border-radius: 99px; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 99px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+    </style>
+</head>
+<body class="text-slate-800 antialiased selection:bg-amber-200 selection:text-amber-900">
+    <!-- Canvas para confeti -->
+    <canvas id="confettiCanvas"></canvas>
+
+    <!-- Barra superior -->
+    <div class="max-w-5xl mx-auto px-4 pt-5 pb-2 flex items-center justify-between gap-3">
+        <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full glass-dark text-amber-300 text-xs font-bold tracking-wide uppercase">
+            <span>🎄</span> Intercambio de Regalos
+        </div>
+        <div class="flex items-center gap-2">
+            <button id="backToOrganizerBtn" onclick="goToOrganizerView()" class="hidden glass-dark px-3.5 py-2 rounded-xl text-white text-xs font-semibold hover:bg-white/20 transition-all">
+                ← Ir al Organizador
+            </button>
+            <button id="soundToggleBtn" onclick="toggleSound()" class="glass-dark p-2 rounded-xl text-white hover:bg-white/20 transition-all" title="Activar/Silenciar sonido">
+                <svg id="soundIconOn" xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
+                </svg>
+                <svg id="soundIconOff" xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 hidden text-rose-300" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2" />
+                </svg>
+            </button>
+        </div>
+    </div>
+
+    <!-- ===================================================== -->
+    <!-- VISTA 1: ORGANIZADOR (sin parámetro ?r= en la URL)    -->
+    <!-- ===================================================== -->
+    <main id="organizerView" class="max-w-5xl mx-auto px-4 py-4 md:py-6 hidden">
+        <div class="text-center mb-6">
+            <h1 class="font-display text-3xl md:text-5xl font-bold text-white drop-shadow-md">
+                🎁 Amigo Secreto
+            </h1>
+            <p class="text-emerald-100/90 text-sm md:text-base mt-2 max-w-xl mx-auto">
+                Sortea al azar y genera un <strong>link privado distinto</strong> para cada participante. Cada uno abrirá su propia ruleta secreta.
+            </p>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            <!-- Panel de Participantes -->
+            <section class="lg:col-span-5 glass-panel rounded-3xl p-5 md:p-6 border border-white/60">
+                <div class="flex items-center justify-between mb-4">
+                    <h2 class="font-display text-xl font-bold text-slate-900 flex items-center gap-2">
+                        <span>👥</span> Participantes
+                        <span id="participantCount" class="text-xs font-sans font-bold bg-emerald-100 text-emerald-800 px-2.5 py-0.5 rounded-full">5</span>
+                    </h2>
+                    <button onclick="resetDefaultNames()" class="text-xs font-semibold text-slate-500 hover:text-rose-600 transition-colors">
+                        Restaurar lista
+                    </button>
+                </div>
+
+                <!-- Agregar participante -->
+                <form onsubmit="addParticipant(event)" class="flex gap-2 mb-4">
+                    <input id="newNameInput" type="text" maxlength="25" placeholder="Agregar otro nombre..." class="flex-1 bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:bg-white transition-all">
+                    <button type="submit" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-sm shadow-sm transition-all active:scale-95 shrink-0">
+                        + Agregar
+                    </button>
+                </form>
+
+                <!-- Lista editable -->
+                <ul id="participantsList" class="space-y-2 max-h-72 overflow-y-auto pr-1 mb-5">
+                    <!-- Renderizado dinámico -->
+                </ul>
+
+                <!-- Botón principal de Sortear y generar links -->
+                <button id="generateLinksBtn" onclick="runDrawAndGenerateLinks()" class="w-full py-3.5 px-6 rounded-2xl bg-gradient-to-r from-rose-600 via-red-600 to-amber-500 hover:from-rose-700 hover:to-amber-600 text-white font-display font-bold text-lg shadow-lg transition-all active:scale-[0.98] flex items-center justify-center gap-2 cursor-pointer">
+                    <span>🎲</span> Sortear y generar links privados
+                </button>
+                <p class="text-[11px] text-slate-500 text-center mt-2.5">
+                    Nadie se toca a sí mismo y todos dan y reciben 1 regalo.
+                </p>
+            </section>
+
+            <!-- Panel de Links Privados Generados -->
+            <section class="lg:col-span-7 glass-panel rounded-3xl p-5 md:p-6 border border-white/60">
+                <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+                    <div>
+                        <h2 class="font-display text-xl font-bold text-slate-900 flex items-center gap-2">
+                            <span>🔗</span> Enlaces Privados
+                        </h2>
+                        <p class="text-xs text-slate-500 mt-0.5">Envía a cada persona solo su propio enlace por WhatsApp.</p>
+                    </div>
+                    <button id="toggleRevealBtn" onclick="toggleRevealResults()" class="hidden px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition-all flex items-center gap-1.5">
+                        <span>👁️</span> Mostrar resultados
+                    </button>
+                </div>
+
+                <!-- Estado vacío antes de sortear -->
+                <div id="linksEmptyState" class="bg-slate-50 border-2 border-dashed border-slate-200 rounded-2xl p-8 text-center">
+                    <div class="text-4xl mb-3 animate-float">🎅</div>
+                    <p class="font-bold text-slate-700">Aún no se han generado los enlaces</p>
+                    <p class="text-sm text-slate-500 mt-1">
+                        Pulsa el botón <strong>"Sortear y generar links privados"</strong> para crear un enlace secreto codificado para cada participante.
+                    </p>
+                </div>
+
+                <!-- Tarjetas de links generados -->
+                <div id="linksContainer" class="space-y-3 hidden">
+                    <!-- Renderizado dinámico -->
+                </div>
+
+                <!-- Nota técnica para compartir desde archivo local -->
+                <div id="localFileNotice" class="hidden mt-4 p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs">
+                    <strong>Tip:</strong> Estás abriendo este archivo de forma local (<code>file://</code>). Para que los links funcionen en el celular de tus amigos por WhatsApp, sube este archivo a un hosting gratuito (como Netlify Drop, GitHub Pages o Vercel) y genera los links desde allí.
+                </div>
+            </section>
+        </div>
+    </main>
+
+    <!-- ===================================================== -->
+    <!-- VISTA 2: PARTICIPANTE (cuando hay ?p=...&r=... )      -->
+    <!-- ===================================================== -->
+    <main id="participantView" class="max-w-xl mx-auto px-4 py-4 md:py-8 hidden">
+        <div class="glass-panel rounded-3xl p-6 md:p-8 text-center border border-white/60 relative overflow-hidden">
+            <!-- Decoración festiva superior -->
+            <div class="absolute top-0 left-0 right-0 h-2 bg-gradient-to-r from-emerald-500 via-amber-400 to-rose-500"></div>
+
+            <div class="mb-4">
+                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-rose-50 text-rose-600 text-xs font-bold uppercase tracking-wider mb-2">
+                    <span>✨</span> Tu enlace secreto
+                </span>
+                <h1 id="participantGreeting" class="font-display text-2xl md:text-3xl font-bold text-slate-900 leading-tight">
+                    ¡Hola! Gira la ruleta para descubrir a tu Amigo Secreto
+                </h1>
+                <p class="text-sm text-slate-500 mt-1.5">
+                    Nadie más sabe qué nombre te tocó. ¡Mucha suerte! 🎁
+                </p>
+            </div>
+
+            <!-- Contenedor de la Ruleta -->
+            <div class="relative w-full max-w-[340px] aspect-square mx-auto flex items-center justify-center my-5">
+                <!-- Puntero superior -->
+                <div class="absolute -top-3 left-1/2 -translate-x-1/2 z-20 drop-shadow-lg">
+                    <svg width="38" height="42" viewBox="0 0 42 46" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M21 44L4 12C4 6.47715 8.47715 2 14 2H28C33.5228 2 38 6.47715 38 12L21 44Z" fill="#E11D48" stroke="white" stroke-width="3.5" stroke-linejoin="round"/>
+                        <circle cx="21" cy="13" r="4" fill="white"/>
+                    </svg>
+                </div>
+
+                <!-- Anillo festivo -->
+                <div class="w-full h-full rounded-full p-2.5 bg-gradient-to-br from-amber-300 via-rose-500 to-emerald-500 shadow-2xl">
+                    <div class="w-full h-full rounded-full bg-white p-1 relative overflow-hidden">
+                        <canvas id="wheelCanvas" class="w-full h-full block"></canvas>
+                    </div>
+                </div>
+
+                <!-- Centro -->
+                <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-14 h-14 rounded-full bg-white shadow-xl border-4 border-emerald-700 flex items-center justify-center z-10 pointer-events-none">
+                    <span class="text-2xl">🎄</span>
+                </div>
+            </div>
+
+            <!-- Botón de girar -->
+            <button id="spinBtn" onclick="spinParticipantWheel()" class="btn-spin w-full max-w-xs mx-auto py-4 px-8 rounded-2xl bg-gradient-to-r from-rose-600 via-red-500 to-amber-500 text-white font-display font-bold text-xl tracking-wide shadow-lg hover:scale-[1.02] active:scale-[0.98] transition-all cursor-pointer flex items-center justify-center gap-2">
+                <span>🎡</span> ¡GIRAR RULETA!
+            </button>
+
+            <p id="spinStatusText" class="text-xs font-medium text-slate-500 mt-3 h-4"></p>
+
+            <!-- Tarjeta festiva de revelación (aparece al terminar el giro) -->
+            <div id="revealCard" class="hidden mt-6 p-6 rounded-2xl bg-gradient-to-br from-emerald-50 via-white to-amber-50 border-2 border-amber-300 shadow-inner">
+                <p class="text-xs font-bold uppercase tracking-widest text-emerald-700 mb-1">
+                    🎉 ¡Te tocó regalarle a!
+                </p>
+                <div id="revealedSecretName" class="font-display text-4xl font-bold text-rose-600 my-2 break-words">
+                    Nombre
+                </div>
+                <p class="text-xs text-slate-500 mt-2">
+                    ¡Guarda el secreto hasta el día del intercambio! 🤫🎁
+                </p>
+                <button onclick="spinParticipantWheel()" class="mt-4 text-xs font-bold text-emerald-700 hover:text-emerald-800 underline cursor-pointer">
+                    Volver a girar la animación
+                </button>
+            </div>
+        </div>
+    </main>
+
+    <!-- Toast de notificación -->
+    <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 bg-slate-900 text-white text-sm font-medium px-5 py-2.5 rounded-full shadow-xl opacity-0 pointer-events-none transition-all duration-300 translate-y-4">
+        Notificación
+    </div>
+
+    <script>
+        // ==========================================
+        // CONFIGURACIÓN Y ESTADO
+        // ==========================================
+        const DEFAULT_NAMES = ['Yunior', 'Ubaldo', 'Rayda', 'Yenifer', 'Ever'];
+        const SLICE_COLORS = [
+            '#E11D48', // Rojo festivo
+            '#059669', // Verde esmeralda
+            '#D97706', // Dorado ámbar
+            '#7C3AED', // Violeta
+            '#0284C7', // Azul
+            '#DB2777', // Fucsia
+            '#0D9488', // Turquesa
+            '#DC2626'  // Carmesí
+        ];
+
+        let state = {
+            participants: [...DEFAULT_NAMES],
+            assignments: {},       // { giver: receiver }
+            links: {},             // { giver: url }
+            revealResults: false,  // Ocultar/mostrar resultados al organizador
+            editingIndex: -1,
+            // Estado vista participante
+            participantName: '',
+            assignedSecret: '',
+            wheelNames: [],
+            currentAngle: 0,
+            isSpinning: false,
+            soundEnabled: true
+        };
+
+        // ==========================================
+        // CODIFICACIÓN / DECODIFICACIÓN BASE64 SEGURA (UTF-8)
+        // ==========================================
+        function encodeBase64(str) {
+            const bytes = new TextEncoder().encode(str);
+            let binary = '';
+            bytes.forEach(b => binary += String.fromCharCode(b));
+            return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+        }
+
+        function decodeBase64(b64) {
+            try {
+                let padded = b64.replace(/-/g, '+').replace(/_/g, '/');
+                while (padded.length % 4) padded += '=';
+                const binary = atob(padded);
+                const bytes = Uint8Array.from(binary, c => c.charCodeAt(0));
+                return new TextDecoder().decode(bytes);
+            } catch (e) {
+                return null;
+            }
+        }
+
+        // ==========================================
+        // MOTOR DE SONIDO (Web Audio API)
+        // ==========================================
+        let audioCtx = null;
+
+        function ensureAudio() {
+            if (!audioCtx) {
+                const AudioContext = window.AudioContext || window.webkitAudioContext;
+                if (AudioContext) audioCtx = new AudioContext();
+            }
+            if (audioCtx && audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+        }
+
+        function playTickSound() {
+            if (!state.soundEnabled) return;
+            try {
+                ensureAudio();
+                if (!audioCtx) return;
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(620, audioCtx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(190, audioCtx.currentTime + 0.04);
+                gain.gain.setValueAtTime(0.14, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.045);
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start();
+                osc.stop(audioCtx.currentTime + 0.05);
+            } catch (e) {}
+        }
+
+        function playWinSound() {
+            if (!state.soundEnabled) return;
+            try {
+                ensureAudio();
+                if (!audioCtx) return;
+                const notes = [523.25, 659.25, 783.99, 1046.50]; // Do, Mi, Sol, Do alto
+                notes.forEach((freq, idx) => {
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc.type = 'sine';
+                    const start = audioCtx.currentTime + idx * 0.11;
+                    osc.frequency.setValueAtTime(freq, start);
+                    gain.gain.setValueAtTime(0.18, start);
+                    gain.gain.exponentialRampToValueAtTime(0.001, start + 0.4);
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    osc.start(start);
+                    osc.stop(start + 0.42);
+                });
+            } catch (e) {}
+        }
+
+        function toggleSound() {
+            state.soundEnabled = !state.soundEnabled;
+            document.getElementById('soundIconOn').classList.toggle('hidden', !state.soundEnabled);
+            document.getElementById('soundIconOff').classList.toggle('hidden', state.soundEnabled);
+            showToast(state.soundEnabled ? 'Sonido activado 🔊' : 'Sonido silenciado 🔇');
+        }
+
+        // ==========================================
+        // ALGORITMO DE SORTEO (DERANGEMENT)
+        // ==========================================
+        function generateDerangement(list) {
+            if (list.length < 2) return {};
+            const shuffled = [...list];
+            for (let attempt = 0; attempt < 250; attempt++) {
+                for (let i = shuffled.length - 1; i > 0; i--) {
+                    const j = Math.floor(Math.random() * (i + 1));
+                    [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+                }
+                if (list.every((name, idx) => name !== shuffled[idx])) {
+                    const result = {};
+                    list.forEach((name, idx) => result[name] = shuffled[idx]);
+                    return result;
+                }
+            }
+            const fallback = {};
+            list.forEach((name, idx) => fallback[name] = list[(idx + 1) % list.length]);
+            return fallback;
+        }
+
+        // ==========================================
+        // VISTA 1: LÓGICA DEL ORGANIZADOR
+        // ==========================================
+        function renderParticipantsList() {
+            const listEl = document.getElementById('participantsList');
+            document.getElementById('participantCount').textContent = state.participants.length;
+            listEl.innerHTML = '';
+
+            state.participants.forEach((name, index) => {
+                const li = document.createElement('li');
+                li.className = 'flex items-center justify-between gap-2 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2';
+
+                if (state.editingIndex === index) {
+                    li.innerHTML = `
+                        <input id="editInput-${index}" type="text" value="${escapeHtml(name)}" maxlength="25" class="flex-1 bg-white border border-emerald-400 rounded-lg px-2 py-1 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                        <div class="flex items-center gap-1">
+                            <button onclick="saveEdit(${index})" class="text-xs font-bold text-emerald-700 hover:bg-emerald-50 px-2 py-1 rounded-lg">✓</button>
+                            <button onclick="cancelEdit()" class="text-xs font-bold text-slate-500 hover:bg-slate-200 px-2 py-1 rounded-lg">✕</button>
+                        </div>
+                    `;
+                } else {
+                    const color = SLICE_COLORS[index % SLICE_COLORS.length];
+                    li.innerHTML = `
+                        <div class="flex items-center gap-2.5 min-w-0">
+                            <span class="w-3 h-3 rounded-full shrink-0" style="background-color: ${color}"></span>
+                            <span class="text-sm font-semibold text-slate-800 truncate">${escapeHtml(name)}</span>
+                        </div>
+                        <div class="flex items-center gap-1 shrink-0">
+                            <button onclick="startEdit(${index})" class="p-1.5 text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 rounded-lg transition-colors" title="Editar">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                                </svg>
+                            </button>
+                            <button onclick="deleteParticipant(${index})" class="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors" title="Eliminar">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                                </svg>
+                            </button>
+                        </div>
+                    `;
+                }
+                listEl.appendChild(li);
+            });
+        }
+
+        function addParticipant(e) {
+            e.preventDefault();
+            const input = document.getElementById('newNameInput');
+            const name = input.value.trim();
+            if (!name) return;
+            if (state.participants.some(p => p.toLowerCase() === name.toLowerCase())) {
+                showToast('Ese nombre ya está en la lista.');
+                return;
+            }
+            state.participants.push(name);
+            input.value = '';
+            clearGeneratedLinks();
+            renderParticipantsList();
+            showToast(`"${name}" agregado.`);
+        }
+
+        function deleteParticipant(index) {
+            const removed = state.participants[index];
+            state.participants.splice(index, 1);
+            clearGeneratedLinks();
+            renderParticipantsList();
+            showToast(`"${removed}" eliminado.`);
+        }
+
+        function startEdit(index) {
+            state.editingIndex = index;
+            renderParticipantsList();
+        }
+
+        function saveEdit(index) {
+            const input = document.getElementById(`editInput-${index}`);
+            if (!input) return;
+            const newName = input.value.trim();
+            if (!newName) return;
+            if (state.participants.some((p, i) => i !== index && p.toLowerCase() === newName.toLowerCase())) {
+                showToast('Ese nombre ya existe.');
+                return;
+            }
+            state.participants[index] = newName;
+            state.editingIndex = -1;
+            clearGeneratedLinks();
+            renderParticipantsList();
+            showToast('Nombre actualizado.');
+        }
+
+        function cancelEdit() {
+            state.editingIndex = -1;
+            renderParticipantsList();
+        }
+
+        function resetDefaultNames() {
+            state.participants = [...DEFAULT_NAMES];
+            state.editingIndex = -1;
+            clearGeneratedLinks();
+            renderParticipantsList();
+            showToast('Lista restaurada.');
+        }
+
+        function clearGeneratedLinks() {
+            state.assignments = {};
+            state.links = {};
+            state.revealResults = false;
+            document.getElementById('linksEmptyState').classList.remove('hidden');
+            document.getElementById('linksContainer').classList.add('hidden');
+            document.getElementById('toggleRevealBtn').classList.add('hidden');
+        }
+
+        function runDrawAndGenerateLinks() {
+            if (state.participants.length < 2) {
+                showToast('Necesitas al menos 2 participantes para sortear.');
+                return;
+            }
+
+            state.assignments = generateDerangement(state.participants);
+            state.links = {};
+            state.revealResults = false;
+
+            const baseUrl = window.location.origin + window.location.pathname;
+            const listEncoded = encodeBase64(JSON.stringify(state.participants));
+
+            state.participants.forEach(giver => {
+                const receiver = state.assignments[giver];
+                const secretEncoded = encodeBase64(receiver);
+                const params = new URLSearchParams({
+                    p: giver,
+                    r: secretEncoded,
+                    l: listEncoded
+                });
+                state.links[giver] = `${baseUrl}?${params.toString()}`;
+            });
+
+            renderLinks();
+            launchConfetti();
+            showToast('¡Sorteo listo! Enlaces privados generados 🎉');
+
+            if (window.location.protocol === 'file:') {
+                document.getElementById('localFileNotice').classList.remove('hidden');
+            }
+        }
+
+        function toggleRevealResults() {
+            state.revealResults = !state.revealResults;
+            const btn = document.getElementById('toggleRevealBtn');
+            btn.innerHTML = state.revealResults
+                ? '<span>🙈</span> Ocultar resultados'
+                : '<span>👁️</span> Mostrar resultados';
+            renderLinks();
+        }
+
+        function renderLinks() {
+            const container = document.getElementById('linksContainer');
+            const emptyState = document.getElementById('linksEmptyState');
+            const toggleBtn = document.getElementById('toggleRevealBtn');
+
+            emptyState.classList.add('hidden');
+            container.classList.remove('hidden');
+            toggleBtn.classList.remove('hidden');
+            toggleBtn.innerHTML = state.revealResults
+                ? '<span>🙈</span> Ocultar resultados'
+                : '<span>👁️</span> Mostrar resultados';
+
+            container.innerHTML = '';
+
+            state.participants.forEach((giver, index) => {
+                const receiver = state.assignments[giver];
+                const url = state.links[giver];
+                const color = SLICE_COLORS[index % SLICE_COLORS.length];
+
+                const waMessage = `¡Hola ${giver}! 🎁 Ya se hizo el sorteo de Amigo Secreto.\n\nAbre tu enlace privado para girar tu ruleta y descubrir a quién te toca regalarle (¡no lo compartas!):\n${url}`;
+                const waUrl = `https://wa.me/?text=${encodeURIComponent(waMessage)}`;
+
+                const card = document.createElement('div');
+                card.className = 'bg-slate-50 border border-slate-200 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-all hover:border-emerald-300';
+                card.innerHTML = `
+                    <div class="flex items-center gap-3 min-w-0">
+                        <div class="w-10 h-10 rounded-xl text-white font-display font-bold flex items-center justify-center shrink-0 shadow-sm" style="background-color: ${color}">
+                            ${escapeHtml(giver.charAt(0).toUpperCase())}
+                        </div>
+                        <div class="min-w-0">
+                            <p class="font-bold text-slate-900 truncate">${escapeHtml(giver)}</p>
+                            <p class="text-xs font-medium ${state.revealResults ? 'text-rose-600' : 'text-slate-400'}">
+                                ${state.revealResults ? `Le regala a → <strong>${escapeHtml(receiver)}</strong>` : '🔒 Resultado oculto (secreto)'}
+                            </p>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-2 shrink-0 flex-wrap">
+                        <button onclick="copyParticipantLink('${escapeJs(giver)}')" class="flex-1 sm:flex-none px-3 py-2 rounded-xl bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 text-xs font-bold transition-all active:scale-95 flex items-center justify-center gap-1.5 cursor-pointer">
+                            <span>📋</span> Copiar link
+                        </button>
+                        <a href="${waUrl}" target="_blank" rel="noopener noreferrer" class="flex-1 sm:flex-none px-3 py-2 rounded-xl bg-[#25D366] hover:bg-[#1ebe5d] text-white text-xs font-bold transition-all active:scale-95 flex items-center justify-center gap-1.5 shadow-sm">
+                            <span>💬</span> WhatsApp
+                        </a>
+                    </div>
+                `;
+                container.appendChild(card);
+            });
+        }
+
+        function copyParticipantLink(giver) {
+            const link = state.links[giver];
+            if (!link) return;
+
+            const textarea = document.createElement('textarea');
+            textarea.value = link;
+            document.body.appendChild(textarea);
+            textarea.select();
+            try {
+                document.execCommand('copy');
+                showToast(`Link de ${giver} copiado 📋`);
+            } catch (e) {
+                showToast('No se pudo copiar el enlace.');
+            }
+            document.body.removeChild(textarea);
+        }
+
+        function goToOrganizerView() {
+            window.location.href = window.location.origin + window.location.pathname;
+        }
+
+        // ==========================================
+        // VISTA 2: RULETA DEL PARTICIPANTE
+        // ==========================================
+        const wheelCanvas = document.getElementById('wheelCanvas');
+        const wheelCtx = wheelCanvas.getContext('2d');
+
+        function initParticipantView(pName, rBase64, lBase64) {
+            document.getElementById('organizerView').classList.add('hidden');
+            document.getElementById('participantView').classList.remove('hidden');
+            document.getElementById('backToOrganizerBtn').classList.remove('hidden');
+
+            const decodedSecret = decodeBase64(rBase64);
+            let allNames = [...DEFAULT_NAMES];
+            if (lBase64) {
+                const decodedList = decodeBase64(lBase64);
+                try {
+                    const parsed = JSON.parse(decodedList);
+                    if (Array.isArray(parsed) && parsed.length >= 2) allNames = parsed;
+                } catch (e) {}
+            }
+
+            if (!decodedSecret) {
+                document.getElementById('participantGreeting').textContent = 'Enlace inválido o dañado 😢';
+                document.getElementById('spinBtn').disabled = true;
+                return;
+            }
+
+            state.participantName = pName;
+            state.assignedSecret = decodedSecret;
+
+            // La ruleta muestra todos los demás nombres (excluyendo al participante que la abre)
+            let others = allNames.filter(n => n.toLowerCase() !== pName.toLowerCase());
+            if (!others.includes(decodedSecret)) {
+                others.push(decodedSecret);
+            }
+            state.wheelNames = others;
+
+            document.getElementById('participantGreeting').textContent = `¡Hola ${pName}! Gira la ruleta para descubrir a tu Amigo Secreto`;
+            resizeWheelCanvas();
+        }
+
+        function resizeWheelCanvas() {
+            const container = wheelCanvas.parentElement;
+            if (!container || container.clientWidth === 0) return;
+            const size = container.clientWidth;
+            const dpr = window.devicePixelRatio || 1;
+            wheelCanvas.width = size * dpr;
+            wheelCanvas.height = size * dpr;
+            wheelCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            drawWheel();
+        }
+
+        function drawWheel() {
+            const size = wheelCanvas.clientWidth;
+            if (!size) return;
+            const center = size / 2;
+            const radius = center - 4;
+            const items = state.wheelNames;
+
+            wheelCtx.clearRect(0, 0, size, size);
+            if (!items || items.length === 0) return;
+
+            const sliceAngle = (Math.PI * 2) / items.length;
+
+            items.forEach((name, i) => {
+                const startAngle = state.currentAngle + i * sliceAngle;
+                const endAngle = startAngle + sliceAngle;
+
+                wheelCtx.beginPath();
+                wheelCtx.moveTo(center, center);
+                wheelCtx.arc(center, center, radius, startAngle, endAngle);
+                wheelCtx.closePath();
+                wheelCtx.fillStyle = SLICE_COLORS[i % SLICE_COLORS.length];
+                wheelCtx.fill();
+
+                wheelCtx.lineWidth = 3;
+                wheelCtx.strokeStyle = '#ffffff';
+                wheelCtx.stroke();
+
+                wheelCtx.save();
+                wheelCtx.translate(center, center);
+                wheelCtx.rotate(startAngle + sliceAngle / 2);
+                wheelCtx.textAlign = 'right';
+                wheelCtx.textBaseline = 'middle';
+                wheelCtx.fillStyle = '#ffffff';
+                const fontSize = Math.max(13, Math.min(20, radius * 0.14 - items.length * 0.3));
+                wheelCtx.font = `700 ${fontSize}px Fredoka, Inter, sans-serif`;
+                wheelCtx.shadowColor = 'rgba(0,0,0,0.35)';
+                wheelCtx.shadowBlur = 4;
+
+                const label = name.length > 14 ? name.substring(0, 12) + '…' : name;
+                wheelCtx.fillText(label, radius - 18, 0);
+                wheelCtx.restore();
+            });
+        }
+
+        function spinParticipantWheel() {
+            if (state.isSpinning || !state.assignedSecret) return;
+            ensureAudio();
+
+            state.isSpinning = true;
+            const spinBtn = document.getElementById('spinBtn');
+            const statusText = document.getElementById('spinStatusText');
+            const revealCard = document.getElementById('revealCard');
+
+            spinBtn.disabled = true;
+            revealCard.classList.add('hidden');
+            statusText.textContent = '¡Girando... buena suerte!';
+
+            const items = state.wheelNames;
+            const winnerIndex = items.indexOf(state.assignedSecret);
+            const sliceAngle = (Math.PI * 2) / items.length;
+            const pointerAngle = -Math.PI / 2;
+
+            const jitter = (Math.random() - 0.5) * sliceAngle * 0.55;
+            const targetAngleMod = pointerAngle - (winnerIndex * sliceAngle + sliceAngle / 2) + jitter;
+
+            const currentMod = state.currentAngle % (Math.PI * 2);
+            let delta = targetAngleMod - currentMod;
+            while (delta < 0) delta += Math.PI * 2;
+
+            const extraSpins = 5 + Math.floor(Math.random() * 3);
+            const totalRotation = extraSpins * Math.PI * 2 + delta;
+            const startAngle = state.currentAngle;
+            const duration = 4200;
+            const startTime = performance.now();
+
+            let lastTickIndex = -1;
+
+            function animate(now) {
+                const elapsed = now - startTime;
+                const progress = Math.min(elapsed / duration, 1);
+                const ease = 1 - Math.pow(1 - progress, 4);
+
+                state.currentAngle = startAngle + totalRotation * ease;
+                drawWheel();
+
+                const normalized = ((pointerAngle - state.currentAngle) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
+                const currentTickIndex = Math.floor(normalized / sliceAngle);
+                if (currentTickIndex !== lastTickIndex) {
+                    playTickSound();
+                    lastTickIndex = currentTickIndex;
+                }
+
+                if (progress < 1) {
+                    requestAnimationFrame(animate);
+                } else {
+                    state.isSpinning = false;
+                    spinBtn.disabled = false;
+                    statusText.textContent = '¡Listo! Ya conoces a tu Amigo Secreto.';
+                    document.getElementById('revealedSecretName').textContent = state.assignedSecret;
+                    revealCard.classList.remove('hidden');
+                    playWinSound();
+                    launchConfetti();
+                }
+            }
+
+            requestAnimationFrame(animate);
+        }
+
+        // ==========================================
+        // CONFETI Y UTILIDADES
+        // ==========================================
+        const confettiCanvas = document.getElementById('confettiCanvas');
+        const confettiCtx = confettiCanvas.getContext('2d');
+        let confettiParticles = [];
+        let confettiAnimId = null;
+
+        function launchConfetti() {
+            confettiCanvas.width = window.innerWidth;
+            confettiCanvas.height = window.innerHeight;
+            confettiParticles = [];
+
+            for (let i = 0; i < 120; i++) {
+                confettiParticles.push({
+                    x: Math.random() * confettiCanvas.width,
+                    y: Math.random() * confettiCanvas.height - confettiCanvas.height * 0.5,
+                    size: Math.random() * 8 + 4,
+                    color: SLICE_COLORS[Math.floor(Math.random() * SLICE_COLORS.length)],
+                    speedY: Math.random() * 4 + 3,
+                    speedX: (Math.random() - 0.5) * 4,
+                    angle: Math.random() * 360,
+                    spin: (Math.random() - 0.5) * 10
+                });
+            }
+
+            if (confettiAnimId) cancelAnimationFrame(confettiAnimId);
+
+            function renderConfetti() {
+                confettiCtx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+                confettiParticles.forEach(p => {
+                    p.y += p.speedY;
+                    p.x += p.speedX;
+                    p.angle += p.spin;
+                    confettiCtx.save();
+                    confettiCtx.translate(p.x, p.y);
+                    confettiCtx.rotate((p.angle * Math.PI) / 180);
+                    confettiCtx.fillStyle = p.color;
+                    confettiCtx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.6);
+                    confettiCtx.restore();
+                });
+
+                confettiParticles = confettiParticles.filter(p => p.y < confettiCanvas.height + 20);
+                if (confettiParticles.length > 0) {
+                    confettiAnimId = requestAnimationFrame(renderConfetti);
+                } else {
+                    confettiCtx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+                }
+            }
+            renderConfetti();
+        }
+
+        let toastTimer = null;
+        function showToast(message) {
+            const toast = document.getElementById('toast');
+            toast.textContent = message;
+            toast.classList.remove('opacity-0', 'translate-y-4');
+            toast.classList.add('opacity-100', 'translate-y-0');
+
+            if (toastTimer) clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-4');
+                toast.classList.remove('opacity-100', 'translate-y-0');
+            }, 2600);
+        }
+
+        function escapeHtml(text) {
+            const map = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' };
+            return String(text).replace(/[&<>"']/g, m => map[m]);
+        }
+
+        function escapeJs(text) {
+            return String(text).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+        }
+
+        // ==========================================
+        // INICIALIZACIÓN SEGÚN PARÁMETROS DE LA URL
+        // ==========================================
+        window.addEventListener('resize', () => {
+            if (!document.getElementById('participantView').classList.contains('hidden')) {
+                resizeWheelCanvas();
+            }
+        });
+
+        window.onload = function () {
+            const params = new URLSearchParams(window.location.search);
+            const pName = params.get('p');
+            const rBase64 = params.get('r');
+            const lBase64 = params.get('l');
+
+            if (rBase64 && pName) {
+                initParticipantView(pName, rBase64, lBase64);
+            } else {
+                document.getElementById('organizerView').classList.remove('hidden');
+                renderParticipantsList();
+            }
+        };
+    </script>
+</body>
+</html>
